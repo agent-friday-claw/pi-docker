@@ -11,8 +11,9 @@ PI_CONFIG="$HOME/.pi"
 # Create pi config tracking layout if it doesn't exist
 mkdir -p "$PI_CONFIG/agent"
 
-# Dynamically link the Scratch server configuration into your local Mac mount path
-# Update this specific block inside your local bash script:
+# Write the Scratch MCP server config (only if none exists; delete the file to regenerate).
+# Pi reads "timeout" in seconds. SCRATCH_MCP_DATA_DIR keeps Scratch logins in the
+# mounted ~/.pi so they survive --rm.
 if [ ! -f "$PI_CONFIG/agent/mcp.json" ]; then
   echo "Injecting clean Scratch Python MCP configuration template..."
   echo '{
@@ -22,19 +23,17 @@ if [ ! -f "$PI_CONFIG/agent/mcp.json" ]; then
       "args": ["-m", "scratch_mcp"],
       "cwd": "/opt/scratch-mcp",
       "env": {
-        "PYTHONPATH": "/opt/scratch-mcp"
+        "PYTHONPATH": "/opt/scratch-mcp",
+        "SCRATCH_MCP_DATA_DIR": "/root/.pi/scratch-mcp"
       },
-      "timeout": 600000
+      "timeout": 600
     }
   }
 }' > "$PI_CONFIG/agent/mcp.json"
 fi
 
-
-# Ensure output repository for games exists locally
-mkdir -p "$SCRIPT_DIR/scratch-projects"
-
-# Run container with port mapping enabled for TurboWarp web link previews
+# Port 3000 is published for game previews: run `scratch-preview` inside the
+# container (or ask the agent to) and open the TurboWarp link it prints.
 docker run -it --rm \
   --env-file "$ENV_FILE" \
   -v "$(pwd):/pi-workspace" \

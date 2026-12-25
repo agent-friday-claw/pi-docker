@@ -38,7 +38,9 @@ def main():
     args = parser.parse_args()
 
     root = args.dir.resolve()
-    base = f"http://localhost:{args.port}"
+    # PI_HOST_URL is the host-side address of container port 3000 (set by the pi script).
+    host_url = os.environ.get("PI_HOST_URL", "").rstrip("/")
+    base = host_url if host_url and args.port == 3000 else f"http://localhost:{args.port}"
 
     print(f"Serving {root} at {base}/  (Ctrl+C to stop)")
     projects = sorted(root.rglob("*.sb3"))

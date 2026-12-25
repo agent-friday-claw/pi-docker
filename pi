@@ -3,41 +3,49 @@
 # Place a .env file next to this script with your API keys, e.g.:
 #   ANTHROPIC_API_KEY=sk-ant-...
 #   OPENAI_API_KEY=sk-...
+#
+# Usage: pi [--flavour minimal|scratch] [pi args...]
+#   The flavour can also be set with PI_FLAVOUR (default: minimal).
+#   Each image provides its own config (MCP servers, skills), so nothing is
+#   written to ~/.pi by this script.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$SCRIPT_DIR/.env"
 PI_CONFIG="$HOME/.pi"
+IMAGE="ghcr.io/agent-friday-claw/pi-docker"
+FLAVOUR="${PI_FLAVOUR:-minimal}"
 
-# Create pi config tracking layout if it doesn't exist
+case "${1:-}" in
+  --flavour|--flavor) FLAVOUR="$2"; shift 2 ;;
+  --flavour=*|--flavor=*) FLAVOUR="${1#*=}"; shift ;;
+esac
+
+case "$FLAVOUR" in
+  minimal|latest) TAG=latest ;;
+  scratch) TAG=scratch ;;
+  *) echo "Unknown flavour: $FLAVOUR (expected: minimal, scratch)" >&2; exit 1 ;;
+esac
+
+# Container port 3000 is published in every flavour so the agent can serve
+# previews, tools and UIs for you to open in a browser. Set PI_PREVIEW_PORT to
+# use a different host port (e.g. if 3000 is taken or you run several Pis).
+# PI_HOST_URL tells the agent which URL to give you.
+HOST_PORT="${PI_PREVIEW_PORT:-3000}"
+
 mkdir -p "$PI_CONFIG/agent"
 
-# Write the Scratch MCP server config (only if none exists; delete the file to regenerate).
-# Pi reads "timeout" in seconds. SCRATCH_MCP_DATA_DIR keeps Scratch logins in the
-# mounted ~/.pi so they survive --rm.
-if [ ! -f "$PI_CONFIG/agent/mcp.json" ]; then
-  echo "Injecting clean Scratch Python MCP configuration template..."
-  echo '{
-  "mcpServers": {
-    "scratch": {
-      "command": "/opt/scratch-mcp/.venv/bin/python",
-      "args": ["-m", "scratch_mcp"],
-      "cwd": "/opt/scratch-mcp",
-      "env": {
-        "PYTHONPATH": "/opt/scratch-mcp",
-        "SCRATCH_MCP_DATA_DIR": "/root/.pi/scratch-mcp"
-      },
-      "timeout": 600
-    }
-  }
-}' > "$PI_CONFIG/agent/mcp.json"
+# Older versions of this script wrote the scratch server into the shared
+# mcp.json; it fails to connect in images without Scratch tooling.
+if [ "$FLAVOUR" != scratch ] && grep -qs "/opt/scratch-mcp" "$PI_CONFIG/agent/mcp.json"; then
+  echo "Note: $PI_CONFIG/agent/mcp.json still has a 'scratch' server from an older setup." >&2
+  echo "      The :scratch image now provides it; remove that entry to silence MCP errors." >&2
 fi
 
-# Port 3000 is published for game previews: run `scratch-preview` inside the
-# container (or ask the agent to) and open the TurboWarp link it prints.
-docker run -it --rm \
+docker run -it --rm --pull always \
   --env-file "$ENV_FILE" \
   -v "$(pwd):/pi-workspace" \
   -v "$PI_CONFIG:/root/.pi" \
-  -p 3000:3000 \
   -w /pi-workspace \
-  ghcr.io/agent-friday-claw/pi-docker:latest
+  -p "$HOST_PORT:3000" \
+  -e PI_HOST_URL="http://localhost:$HOST_PORT" \
+  "$IMAGE:$TAG" pi "$@"

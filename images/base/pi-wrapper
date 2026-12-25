@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Wraps the real `pi` so flavour images can ship their own config.
+# Loads each extension/skill directory under /opt/pi-flavour via -e / --skill,
+# and appends each prompts/*.md file to the system prompt.
+# Subcommands (mcp, install, ...) don't accept these flags, so they pass through
+# untouched -- this means `pi mcp list` only shows servers from mcp.json files,
+# not image-provided ones; use /mcp inside a session for those.
+
+REAL_PI=/usr/local/bin/pi
+FLAVOUR_DIR=/opt/pi-flavour
+
+case "${1:-}" in
+  install|remove|uninstall|update|list|config|auth|mcp)
+    exec "$REAL_PI" "$@"
+    ;;
+esac
+
+args=()
+shopt -s nullglob
+for ext in "$FLAVOUR_DIR"/extensions/*; do
+  args+=(-e "$ext")
+done
+for skill in "$FLAVOUR_DIR"/skills/*; do
+  args+=(--skill "$skill")
+done
+for prompt in "$FLAVOUR_DIR"/prompts/*.md; do
+  args+=(--append-system-prompt "$prompt")
+done
+
+exec "$REAL_PI" "${args[@]}" "$@"

@@ -6,7 +6,7 @@ Built via GitHub Actions and published to GHCR as one image name with a tag per 
 
 | Flavour | Tags | Contents |
 |---|---|---|
-| minimal | `latest`, `minimal`, `minimal-<sha>`, `<sha>` | Pi plus basic dev tools |
+| minimal | `latest`, `minimal`, `minimal-<sha>`, `<sha>` | Pi, Node.js, Python + uv, git and core CLI tools |
 | scratch | `scratch`, `scratch-<sha>` | minimal + Scratch tooling and the scratch MCP server |
 
 ## Quick start
@@ -94,6 +94,8 @@ docker run -it --rm \
 
 - **Base:** `node:22-bookworm-slim`
 - **Package:** `@earendil-works/pi-coding-agent` (latest at build time)
+- **Tools (all images):** bash, git, curl, jq, unzip, less, vim, ssh, ps/pkill, Node.js 22 + npm, python3 (3.11), [uv](https://docs.astral.sh/uv/)
+- **Not included:** a C/C++ compiler. The agent is told it can `apt-get install build-essential` (or any other package) when it needs one. It runs as root, and the install lasts until the container exits.
 - **Scratch tooling (`:scratch` only):** [scratch-mcp](https://github.com/uukelele/scratch-mcp) at `/opt/scratch-mcp`, `goboscript`, `sb2gs`, `scratch-preview`
 - **Platforms:** `linux/amd64`, `linux/arm64`
 - **Default command:** `pi`
@@ -108,7 +110,7 @@ images/scratch/   Dockerfile (FROM the minimal image), scratch-preview,
                   pi-flavour/ (Pi config this image provides)
 ```
 
-Each image provides its own Pi config, so the `pi` script never writes to your `~/.pi`. In the image, `pi` is a small wrapper (`/opt/pi-flavour/bin/pi`) that loads every directory in `/opt/pi-flavour/extensions/` (with `-e`) and `/opt/pi-flavour/skills/` (with `--skill`), and appends every `/opt/pi-flavour/prompts/*.md` to the system prompt. The base image's `prompts/browser-canvas.md` is how the agent learns about port 3000. The scratch image adds an extension to `/opt/pi-flavour/extensions/` that registers the `scratch` MCP server. To add a new flavour, create `images/<name>/` with a Dockerfile `FROM` the minimal image, copy its config into `/opt/pi-flavour/`, and add a job to `.github/workflows/ci.yml`.
+Each image provides its own Pi config, so the `pi` script never writes to your `~/.pi`. In the image, `pi` is a small wrapper (`/opt/pi-flavour/bin/pi`) that loads every directory in `/opt/pi-flavour/extensions/` (with `-e`) and `/opt/pi-flavour/skills/` (with `--skill`), and appends every `/opt/pi-flavour/prompts/*.md` to the system prompt. The base image's prompts tell the agent what's installed and how to add more (`environment.md`), and about port 3000 (`browser-canvas.md`). The scratch image adds an extension to `/opt/pi-flavour/extensions/` that registers the `scratch` MCP server. To add a new flavour, create `images/<name>/` with a Dockerfile `FROM` the minimal image, copy its config into `/opt/pi-flavour/`, and add a job to `.github/workflows/ci.yml`.
 
 Subcommands such as `pi mcp list` don't load extensions, so they don't show image-provided servers. Use `/mcp` inside a session instead.
 

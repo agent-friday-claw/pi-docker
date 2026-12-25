@@ -22,15 +22,9 @@ ARG SB2GS_REPO="aspizu/sb2gs"
 
 RUN apt-get update && apt-get install -y espeak-ng && rm -rf /var/lib/apt/lists/*
 
-# ---- uv: provides the Python versions the Scratch tools need ----
-# Debian's python3 is 3.11; scratch-mcp needs >=3.12 and sb2gs needs >=3.14.
-# Use uv-managed interpreters at fixed paths so they exist at runtime.
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
-ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python \
-    UV_PYTHON_PREFERENCE=only-managed \
-    UV_TOOL_DIR=/opt/uv/tools \
-    UV_TOOL_BIN_DIR=/usr/local/bin \
-    UV_LINK_MODE=copy
+# uv comes from the base image. Debian's python3 is 3.11; scratch-mcp needs
+# >=3.12 and sb2gs needs >=3.14, so uv installs managed interpreters under
+# /opt/uv/python (set in the base image) and they persist in this image.
 
 # sb2gs (goboscript decompiler) is a Python package, not a Rust crate
 RUN uv tool install --python 3.14 "git+${GH}/${SB2GS_REPO}"

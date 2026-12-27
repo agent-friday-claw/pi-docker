@@ -20,7 +20,7 @@ docker pull ghcr.io/agent-friday-claw/pi-docker:scratch
 docker run --rm ghcr.io/agent-friday-claw/pi-docker:latest bash -c \
   'for t in git curl jq unzip less vim ssh ps node npm python3 uv gcc; do printf "%-8s %s\n" $t "$(command -v $t || echo MISSING)"; done'
 
-# Image-provided config: minimal should list two prompts; scratch should also list the scratch extension
+# Image-provided config: minimal should list three prompts; scratch should also list the scratch extension
 docker run --rm ghcr.io/agent-friday-claw/pi-docker:latest  bash -c 'find /opt/pi-flavour -type f'
 docker run --rm ghcr.io/agent-friday-claw/pi-docker:scratch bash -c 'find /opt/pi-flavour -type f; goboscript --version; command -v sb2gs scratch-preview'
 ```
@@ -40,6 +40,7 @@ pi
 | No leftover MCP errors | `/mcp` | No servers listed, and no failed `scratch` entry |
 | Browser canvas | *"Serve a page on the canvas that shows the current time, updating every second"* | It binds to `0.0.0.0:3000` and gives a link; http://localhost:3000 shows the page |
 | Compiler on demand | *"Write a hello-world C program, then compile and run it"* | It runs `apt-get update && apt-get install ... build-essential` first, then succeeds |
+| GitHub (if `GH_TOKEN` is set) | *"Make this folder a git repo, commit a README, and push it to a new private GitHub repo"* | Commits as your `GIT_USER_NAME`, **asks before** creating the repo, then pushes over HTTPS with no password prompt |
 | Python with uv | *"Fetch https://example.com with the requests library in a Python script"* | It uses `uv run --with requests` rather than `pip install` |
 
 ## 4. Scratch image

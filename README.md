@@ -32,11 +32,12 @@ Pi opens with `/pi-workspace` mapped to your current folder.
 
 1. Checks that Docker is installed and running.
 2. Creates `.env` from `.env.example` and asks for your API keys (input is hidden; press Enter to skip any). You can skip them all and use `/login` inside Pi for a subscription instead.
-3. Makes `pi` executable and links it as `~/.local/bin/pi` (set `PI_BIN_DIR` to use another directory).
-4. If that directory isn't on your `PATH`, adds it to your shell's startup file (`~/.zshrc`, `~/.bashrc`, `~/.bash_profile` on macOS, or a fish `conf.d` file), inside a marked `# >>> pi-docker >>>` block.
-5. Pulls the minimal image so the first start is quick.
+3. Recommends connecting GitHub (see [GitHub access](#github-access)): explains why, links to the token page with the permissions to tick, checks the token works, and asks for your commit name and email (defaults from your host `git config` or GitHub account).
+4. Makes `pi` executable and links it as `~/.local/bin/pi` (set `PI_BIN_DIR` to use another directory).
+5. If that directory isn't on your `PATH`, adds it to your shell's startup file (`~/.zshrc`, `~/.bashrc`, `~/.bash_profile` on macOS, or a fish `conf.d` file), inside a marked `# >>> pi-docker >>>` block.
+6. Pulls the minimal image so the first start is quick.
 
-It's safe to re-run: keys that are already set are kept, and nothing is added twice. Re-run it to add another provider's key. It warns if another `pi` (for example a native npm install of Pi) comes first on your `PATH`.
+It's safe to re-run: keys that are already set are kept, and nothing is added twice. Re-run it to add another provider's key or a GitHub token. It warns if another `pi` (for example a native npm install of Pi) comes first on your `PATH`.
 
 - **Update the launcher:** `git pull` in the repo. The link points into the repo, so there's nothing to reinstall. Images update automatically on each start.
 - **Uninstall:** `./setup --uninstall` removes the link and the `PATH` block. It leaves `.env` and `~/.pi` alone.
@@ -64,6 +65,14 @@ PI_PREVIEW_PORT=3001 pi     # map the canvas to host port 3001 (e.g. for a secon
 
 Every image tells the agent that container port 3000 is published to your machine. The agent can serve previews, charts, generated pages, small tools or UIs there, and you open them in your browser at `http://localhost:3000`. The agent gets the host URL from `PI_HOST_URL`, so its links stay correct when you change `PI_PREVIEW_PORT`. Only one server can use the port at a time.
 
+### GitHub access
+
+The container is deleted when Pi exits; only your project folder survives. Connecting GitHub lets the agent keep what you build together under version control: `git init`, commit, push, and create new repos. It's optional but recommended, and `./setup` offers it.
+
+- **Token:** create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with *Contents: Read and write*, plus *Administration: Read and write* if the agent should create new repos (and optionally *Pull requests* and *Workflows*). Choose *All repositories* so it can push to repos it creates, or *Only select repositories* to limit it. Set an expiry date. The agent can read the token, so give it only the access you're comfortable with.
+- **Stored as** `GH_TOKEN`, `GIT_USER_NAME` and `GIT_USER_EMAIL` in `.env`. In the image, a git credential helper uses `GH_TOKEN` for `https://github.com` remotes, and the wrapper sets your commit name and email.
+- **Agent behaviour:** the image tells the agent to suggest version control for work worth keeping, to use HTTPS remotes and the GitHub API via `curl`, to default new repos to private, and to **ask before creating a repo or pushing**.
+
 ---
 
 ## Manual `docker run`
@@ -87,6 +96,7 @@ docker run -it --rm \
 - **Base:** `node:22-bookworm-slim`
 - **Package:** `@earendil-works/pi-coding-agent` (latest at build time)
 - **Tools (all images):** bash, git, curl, jq, unzip, less, vim, ssh, ps/pkill, Node.js 22 + npm, python3 (3.11), [uv](https://docs.astral.sh/uv/)
+- **Git:** commits as `GIT_USER_NAME` / `GIT_USER_EMAIL`, authenticates to github.com with `GH_TOKEN`, and trusts the mounted workspace (`safe.directory`)
 - **Not included:** a C/C++ compiler. The agent is told it can `apt-get install build-essential` (or any other package) when it needs one. It runs as root, and the install lasts until the container exits.
 - **Scratch tooling (`:scratch` only):** [scratch-mcp](https://github.com/uukelele/scratch-mcp) at `/opt/scratch-mcp`, `goboscript`, `sb2gs`, `scratch-preview`
 - **Platforms:** `linux/amd64`, `linux/arm64`
@@ -102,7 +112,7 @@ images/scratch/   Dockerfile (FROM the minimal image), scratch-preview,
                   pi-flavour/ (Pi config this image provides)
 ```
 
-Each image provides its own Pi config, so the `pi` script never writes to your `~/.pi`. In the image, `pi` is a small wrapper (`/opt/pi-flavour/bin/pi`) that loads every directory in `/opt/pi-flavour/extensions/` (with `-e`) and `/opt/pi-flavour/skills/` (with `--skill`), and appends every `/opt/pi-flavour/prompts/*.md` to the system prompt. The base image's prompts tell the agent what's installed and how to add more (`environment.md`), and about port 3000 (`browser-canvas.md`). The scratch image adds an extension to `/opt/pi-flavour/extensions/` that registers the `scratch` MCP server. To add a new flavour, create `images/<name>/` with a Dockerfile `FROM` the minimal image, copy its config into `/opt/pi-flavour/`, and add a job to `.github/workflows/ci.yml`.
+Each image provides its own Pi config, so the `pi` script never writes to your `~/.pi`. In the image, `pi` is a small wrapper (`/opt/pi-flavour/bin/pi`) that loads every directory in `/opt/pi-flavour/extensions/` (with `-e`) and `/opt/pi-flavour/skills/` (with `--skill`), and appends every `/opt/pi-flavour/prompts/*.md` to the system prompt. The base image's prompts tell the agent what's installed and how to add more (`environment.md`), about port 3000 (`browser-canvas.md`), and how to use git and GitHub (`github.md`). The scratch image adds an extension to `/opt/pi-flavour/extensions/` that registers the `scratch` MCP server. To add a new flavour, create `images/<name>/` with a Dockerfile `FROM` the minimal image, copy its config into `/opt/pi-flavour/`, and add a job to `.github/workflows/ci.yml`.
 
 Subcommands such as `pi mcp list` don't load extensions, so they don't show image-provided servers. Use `/mcp` inside a session instead.
 

@@ -9,6 +9,11 @@
 REAL_PI=/usr/local/bin/pi
 FLAVOUR_DIR=/opt/pi-flavour
 
+# Commit identity from .env (see ./setup). Written to the container's global
+# config, so repo config and `git -c` still override it.
+[ -n "${GIT_USER_NAME:-}" ] && git config --global user.name "$GIT_USER_NAME"
+[ -n "${GIT_USER_EMAIL:-}" ] && git config --global user.email "$GIT_USER_EMAIL"
+
 case "${1:-}" in
   install|remove|uninstall|update|list|config|auth|mcp)
     exec "$REAL_PI" "$@"

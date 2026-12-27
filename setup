@@ -11,6 +11,8 @@
 #   2. Creates .env (next to this script) from .env.example and asks for your
 #      API keys. Press Enter to skip any of them; you can also log in with a
 #      subscription later with /login inside Pi.
+#   2b. Recommends a GitHub token (GH_TOKEN) and commit identity, so the agent
+#      can version-control and push what you build.
 #   3. Makes ./pi executable and links it as ~/.local/bin/pi (or $PI_BIN_DIR/pi).
 #   4. Adds that directory to your PATH in your shell's startup file if needed.
 #   5. Pulls the minimal image so the first start is quick.
@@ -141,6 +143,80 @@ for entry in "${PROVIDERS[@]}"; do
   if [ -n "$val" ]; then ok "Saved $var"; have_key=1; fi
 done
 [ "$have_key" = 1 ] || warn "No API key set. Use /login inside Pi for a subscription, or edit $ENV_FILE later."
+
+# ---------------------------------------------------------------- 2b. GitHub
+step "GitHub access (recommended)"
+
+# Ask for a visible value with a default; prints the answer.
+ask_text() {
+  local prompt="$1" def="$2" ans=""
+  if [ -t 0 ]; then
+    printf '  %s %s[%s]%s: ' "$prompt" "$D" "$def" "$N" >&2
+    read -r ans || ans=""
+  fi
+  printf '%s' "${ans:-$def}"
+}
+
+# JSON string/number field from GitHub's pretty-printed API output (no jq needed).
+gh_field() { sed -n "s/^  \"$1\": \"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p" | head -n 1; }
+
+gh_tok="$(env_get GH_TOKEN)"
+if ! is_placeholder "$gh_tok"; then
+  ok "GH_TOKEN already set (${gh_tok:0:7}…)"
+else
+  gh_tok=""
+  cat <<EOF
+  With a GitHub token, the agent can put what you build in sessions (projects,
+  tools, scripts) under version control: commit, push to GitHub, and create
+  new repos. The container is deleted on exit, so this keeps your work safe
+  and shareable. It will always ask you before creating a repo or pushing.
+
+  Create a fine-grained token at:
+    ${B}https://github.com/settings/personal-access-tokens/new${N}
+  ${D}Repository access: "All repositories" (so it can push to repos it creates),
+                     or "Only select repositories" to limit it.
+  Permissions:       Contents: Read and write
+                     Administration: Read and write  (only to create new repos)
+                     Pull requests: Read and write   (optional)
+                     Workflows: Read and write       (optional, to edit CI files)
+  The agent can read the token, so give it no more access than you're happy
+  for it to have, and set an expiry date.${N}
+
+EOF
+  if [ -t 0 ]; then
+    printf '  GH_TOKEN %s(Enter to skip)%s: ' "$D" "$N"
+    read -rs gh_tok || gh_tok=""; echo
+    gh_tok="$(printf '%s' "$gh_tok" | tr -d '[:space:]')"
+  fi
+  env_set GH_TOKEN "$gh_tok"
+  if [ -n "$gh_tok" ]; then ok "Saved GH_TOKEN"; else warn "Skipped. Re-run ./setup any time to add it."; fi
+fi
+
+if [ -n "$gh_tok" ]; then
+  gh_login="" gh_name="" gh_id=""
+  if command -v curl >/dev/null 2>&1 && \
+     gh_user="$(curl -fsS -H "Authorization: Bearer $gh_tok" https://api.github.com/user 2>/dev/null)"; then
+    gh_login="$(printf '%s\n' "$gh_user" | gh_field login)"
+    gh_name="$(printf '%s\n' "$gh_user" | gh_field name)"
+    gh_id="$(printf '%s\n' "$gh_user" | gh_field id)"
+    ok "Token works: signed in as ${gh_login:-?}"
+  elif command -v curl >/dev/null 2>&1; then
+    warn "GitHub rejected the token (expired or mistyped?). Edit GH_TOKEN in $ENV_FILE or re-run ./setup after removing it."
+  fi
+
+  # Commit identity, applied inside the container by the image's pi wrapper.
+  if is_placeholder "$(env_get GIT_USER_NAME)" || is_placeholder "$(env_get GIT_USER_EMAIL)"; then
+    def_name="$(git config --global user.name 2>/dev/null || true)"
+    def_name="${def_name:-${gh_name:-$gh_login}}"
+    def_email="$(git config --global user.email 2>/dev/null || true)"
+    if [ -z "$def_email" ] && [ -n "$gh_id" ]; then def_email="$gh_id+$gh_login@users.noreply.github.com"; fi
+    echo "  Name and email for commits made in the container:"
+    env_set GIT_USER_NAME "$(ask_text 'Name ' "$def_name")"
+    env_set GIT_USER_EMAIL "$(ask_text 'Email' "$def_email")"
+  fi
+  n="$(env_get GIT_USER_NAME)"; e="$(env_get GIT_USER_EMAIL)"
+  if [ -n "$n" ] && [ -n "$e" ]; then ok "Commits will be authored as $n <$e>"; else warn "No commit identity set (GIT_USER_NAME / GIT_USER_EMAIL in .env)."; fi
+fi
 
 # ---------------------------------------------------------------- 3. link
 step "Installing the pi command"

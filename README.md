@@ -11,13 +11,22 @@ Built via GitHub Actions and published to GHCR as one image name with a tag per 
 
 ## Quick start
 
-Requires Docker (Docker Desktop on macOS/Windows, or Docker Engine on Linux) and a bash shell (on Windows, use WSL).
+Requires Docker (Docker Desktop on macOS, or Docker Engine on Linux) and git. There's a step-by-step guide at **[babbleon.ai/agent](https://babbleon.ai/agent)**. To install, paste this into a terminal:
+
+```bash
+bash -c "$(curl -fsSL https://babbleon.ai/agent/install)"
+```
+
+That downloads this repo to `~/.pi-docker` (or updates it, if it's already there) and runs `./setup`. `https://babbleon.ai/agent/install` redirects to [`install.sh`](install.sh) in this repo, so you can read it first. Set `PI_DOCKER_DIR` to keep the repo somewhere else.
+
+<details><summary>Or install by hand</summary>
 
 ```bash
 git clone https://github.com/agent-friday-claw/pi-docker.git
 cd pi-docker
 ./setup
 ```
+</details>
 
 Then open a new terminal and, from any project folder:
 
@@ -39,7 +48,7 @@ Pi opens with `/pi-workspace` mapped to your current folder.
 
 It's safe to re-run: keys that are already set are kept, and nothing is added twice. Re-run it to add another provider's key or a GitHub token. It warns if another `pi` (for example a native npm install of Pi) comes first on your `PATH`.
 
-- **Update the launcher:** `git pull` in the repo. The link points into the repo, so there's nothing to reinstall. Images update automatically on each start.
+- **Update the launcher:** run the install command again, or `git pull` in the repo (`~/.pi-docker` if you used the installer). The link points into the repo, so there's nothing to reinstall. Images update automatically on each start.
 - **Uninstall:** `./setup --uninstall` removes the link and the `PATH` block. It leaves `.env` and `~/.pi` alone.
 
 ---

@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Run Pi coding agent in Docker
-# Place a .env file next to this script with your API keys, e.g.:
-#   ANTHROPIC_API_KEY=sk-ant-...
-#   OPENAI_API_KEY=sk-...
+# Run ./setup.sh once: it creates .env (API keys, next to this script) and
+# links this script onto your PATH, so you can type `pi` in any folder.
 #
 # Usage: pi [--flavour minimal|scratch] [pi args...]
 #   The flavour can also be set with PI_FLAVOUR (default: minimal).
 #   Each image provides its own config (MCP servers, skills), so nothing is
 #   written to ~/.pi by this script.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Resolve symlinks (setup.sh links ~/.local/bin/pi here) to find the repo and .env.
+SRC="${BASH_SOURCE[0]}"
+while [ -L "$SRC" ]; do
+  DIR="$(cd "$(dirname "$SRC")" && pwd)"
+  SRC="$(readlink "$SRC")"
+  case "$SRC" in /*) ;; *) SRC="$DIR/$SRC" ;; esac
+done
+SCRIPT_DIR="$(cd "$(dirname "$SRC")" && pwd)"
 ENV_FILE="$SCRIPT_DIR/.env"
 PI_CONFIG="$HOME/.pi"
 IMAGE="ghcr.io/agent-friday-claw/pi-docker"
@@ -32,6 +38,19 @@ esac
 # PI_HOST_URL tells the agent which URL to give you.
 HOST_PORT="${PI_PREVIEW_PORT:-3000}"
 
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker not found. Install Docker Desktop (or Docker Engine) first." >&2
+  exit 1
+fi
+
+ENV_ARGS=()
+if [ -f "$ENV_FILE" ]; then
+  ENV_ARGS=(--env-file "$ENV_FILE")
+else
+  echo "Note: no $ENV_FILE, so no API keys are passed in." >&2
+  echo "      Run $SCRIPT_DIR/setup.sh, or use /login inside Pi." >&2
+fi
+
 mkdir -p "$PI_CONFIG/agent"
 
 # Older versions of this script wrote the scratch server into the shared
@@ -42,7 +61,7 @@ if [ "$FLAVOUR" != scratch ] && grep -qs "/opt/scratch-mcp" "$PI_CONFIG/agent/mc
 fi
 
 docker run -it --rm --pull always \
-  --env-file "$ENV_FILE" \
+  "${ENV_ARGS[@]}" \
   -v "$(pwd):/pi-workspace" \
   -v "$PI_CONFIG:/root/.pi" \
   -w /pi-workspace \

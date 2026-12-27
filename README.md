@@ -11,32 +11,35 @@ Built via GitHub Actions and published to GHCR as one image name with a tag per 
 
 ## Quick start
 
-**1. Clone this repo (or just grab the `pi` script and `.env.example`):**
+Requires Docker (Docker Desktop on macOS/Windows, or Docker Engine on Linux) and a bash shell (on Windows, use WSL).
 
 ```bash
 git clone https://github.com/agent-friday-claw/pi-docker.git
 cd pi-docker
+./setup.sh
 ```
 
-**2. Set up your API key:**
+Then open a new terminal and, from any project folder:
 
 ```bash
-cp .env.example .env
-# edit .env and fill in ANTHROPIC_API_KEY (or whichever provider you use)
-```
-
-**3. Run Pi from any project directory:**
-
-```bash
-# Make the script executable (once)
-chmod +x /path/to/pi-docker/pi
-
-# Then run from your project
 cd ~/my-project
-/path/to/pi-docker/pi
+pi
 ```
 
-Pi will open with `/pi-workspace` mapped to your current directory.
+Pi opens with `/pi-workspace` mapped to your current folder.
+
+### What `./setup.sh` does
+
+1. Checks that Docker is installed and running.
+2. Creates `.env` from `.env.example` and asks for your API keys (input is hidden; press Enter to skip any). You can skip them all and use `/login` inside Pi for a subscription instead.
+3. Makes `pi` executable and links it as `~/.local/bin/pi` (set `PI_BIN_DIR` to use another directory).
+4. If that directory isn't on your `PATH`, adds it to your shell's startup file (`~/.zshrc`, `~/.bashrc`, `~/.bash_profile` on macOS, or a fish `conf.d` file), inside a marked `# >>> pi-docker >>>` block.
+5. Pulls the minimal image so the first start is quick.
+
+It's safe to re-run: keys that are already set are kept, and nothing is added twice. Re-run it to add another provider's key. It warns if another `pi` (for example a native npm install of Pi) comes first on your `PATH`.
+
+- **Update the launcher:** `git pull` in the repo. The link points into the repo, so there's nothing to reinstall. Images update automatically on each start.
+- **Uninstall:** `./setup.sh --uninstall` removes the link and the `PATH` block. It leaves `.env` and `~/.pi` alone.
 
 ---
 
@@ -44,7 +47,7 @@ Pi will open with `/pi-workspace` mapped to your current directory.
 
 The `pi` script is a convenience wrapper around `docker run`. It:
 
-- Loads API keys from a `.env` file in the same directory as the script
+- Loads API keys from the `.env` file in the repo (it follows the `~/.local/bin/pi` link back to the repo)
 - Mounts your **current working directory** as `/pi-workspace` inside the container
 - Persists Pi's settings and session history to `~/.pi` on your host
 - Publishes container port 3000 (the agent's browser canvas, see below)
@@ -60,17 +63,6 @@ PI_PREVIEW_PORT=3001 pi     # map the canvas to host port 3001 (e.g. for a secon
 ### Browser canvas (port 3000)
 
 Every image tells the agent that container port 3000 is published to your machine. The agent can serve previews, charts, generated pages, small tools or UIs there, and you open them in your browser at `http://localhost:3000`. The agent gets the host URL from `PI_HOST_URL`, so its links stay correct when you change `PI_PREVIEW_PORT`. Only one server can use the port at a time.
-
-### Tip: add it to your PATH
-
-For convenient access from anywhere:
-
-```bash
-# In ~/.bashrc or ~/.zshrc
-export PATH="/path/to/pi-docker:$PATH"
-```
-
-Then just run `pi` from any directory.
 
 ---
 

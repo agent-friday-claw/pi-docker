@@ -7,7 +7,7 @@ The `pi` script runs `docker run --pull always`, so every start fetches the newe
 ```bash
 cd /path/to/pi-docker
 git pull
-chmod +x pi
+./setup.sh        # once: links `pi` onto your PATH; safe to re-run
 ```
 
 ## 2. Quick checks (no API key or model calls)
@@ -31,7 +31,7 @@ Use a throwaway directory, because the agent writes files to it:
 
 ```bash
 mkdir -p ~/pi-test && cd ~/pi-test
-/path/to/pi-docker/pi
+pi
 ```
 
 | Test | What to type | What should happen |
@@ -46,7 +46,7 @@ mkdir -p ~/pi-test && cd ~/pi-test
 
 ```bash
 cd ~/pi-test
-/path/to/pi-docker/pi --flavour scratch
+pi --flavour scratch
 ```
 
 | Test | What to type | What should happen |
@@ -58,7 +58,7 @@ cd ~/pi-test
 ## 5. Running two Pis at once
 
 ```bash
-PI_PREVIEW_PORT=3001 /path/to/pi-docker/pi
+PI_PREVIEW_PORT=3001 pi
 ```
 
 Ask it to serve something. The link should point to `localhost:3001`, and the page should load there. `scratch-preview` links follow the same port.

@@ -5,7 +5,8 @@ Docker images for the Pi coding agent, published to GHCR as `ghcr.io/agent-frida
 ## Layout
 
 ```
-pi                                  launcher: docker run wrapper (--flavour / PI_FLAVOUR, PI_PREVIEW_PORT)
+pi                                  launcher: docker run wrapper (--flavour / PI_FLAVOUR, PI_PREVIEW_PORT); resolves its symlink to find .env
+setup.sh                            one-time user setup: .env keys prompt, symlink ~/.local/bin/pi, PATH block in shell rc, pull; --uninstall
 images/base/Dockerfile              minimal image  -> tags latest, minimal, minimal-<sha>, <sha>
 images/base/pi-wrapper              /opt/pi-flavour/bin/pi (shadows the real pi on PATH)
 images/base/prompts/*.md            appended to the system prompt (environment.md, browser-canvas.md)
@@ -21,6 +22,7 @@ images/scratch/pi-flavour/          copied to /opt/pi-flavour (extension that re
 
 - **Flavour images:** one image name, a tag per flavour. `latest` is the minimal image. Domain images build `FROM` the minimal image of the same commit. To add one, create `images/<name>/`, put its Pi config in `/opt/pi-flavour/`, add a CI job, and add a case to the `pi` launcher.
 - **Each image provides its own config. The launcher must not write to `~/.pi`.** Pi has no system-wide config directory, so the wrapper passes `-e` for each `/opt/pi-flavour/extensions/*`, `--skill` for each `skills/*`, and `--append-system-prompt` for each `prompts/*.md`. MCP servers are registered by extensions via `pi.registerMcpServer` (tested, works). The wrapper skips subcommands (`mcp`, `install`, `auth`, ...), because `pi -e x mcp list` treats the words as a prompt. As a result, `pi mcp list` doesn't show image servers; use `/mcp` in a session.
+- **Setup UX:** clone, `./setup.sh`, then `pi` anywhere. setup.sh is idempotent, writes only inside a marked `# >>> pi-docker >>>` block in the rc file, and refuses to overwrite a non-symlink `~/.local/bin/pi`. Writing the rc file is setup.sh's job (opt-in by running it); the launcher itself still never writes to `~/.pi`. Tested in a sandbox (fake HOME, stub docker, pty), not yet on macOS.
 - **Port 3000 is published in every flavour** and serves as the agent's "browser canvas" for previews, tools and UIs. The launcher sets `PI_HOST_URL=http://localhost:$PI_PREVIEW_PORT` (default 3000).
 - **Slim base:** installs use `--no-install-recommends`. There is no build-essential (the agent is told to `apt-get install` it on demand) and no pip (Debian blocks system-wide pip; uv is in the base image instead). Included: bash, git, curl, jq, unzip, less, vim, openssh-client, procps, python3, node 22, uv.
 - Sizes (amd64, compressed): minimal 225 MB, scratch 378 MB (were 327 / 498 before slimming).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-line installer for pi-docker (macOS and Linux):
 #
-#   bash -c "$(curl -fsSL https://babbleon.ai/agent/install)"
+#   bash -c "$(curl -fsSL https://babbleon.ai/worker/install)"
 #
 # Clones (or updates) the pi-docker repo, then runs its ./setup, which asks for
 # your API keys in the terminal, puts `pi` on your PATH and pulls the image.

@@ -11,13 +11,13 @@ Built via GitHub Actions and published to GHCR as one image name with a tag per 
 
 ## Quick start
 
-Requires Docker (Docker Desktop on macOS, or Docker Engine on Linux) and git. There's a step-by-step guide at **[babbleon.ai/agent](https://babbleon.ai/agent)**. To install, paste this into a terminal:
+Requires Docker (Docker Desktop on macOS, or Docker Engine on Linux) and git. There's a step-by-step guide at **[babbleon.ai/worker](https://babbleon.ai/worker)**. To install, paste this into a terminal:
 
 ```bash
-bash -c "$(curl -fsSL https://babbleon.ai/agent/install)"
+bash -c "$(curl -fsSL https://babbleon.ai/worker/install)"
 ```
 
-That downloads this repo to `~/.pi-docker` (or updates it, if it's already there) and runs `./setup`. `https://babbleon.ai/agent/install` redirects to [`install.sh`](install.sh) in this repo, so you can read it first. Set `PI_DOCKER_DIR` to keep the repo somewhere else.
+That downloads this repo to `~/.pi-docker` (or updates it, if it's already there) and runs `./setup`. `https://babbleon.ai/worker/install` redirects to [`install.sh`](install.sh) in this repo, so you can read it first. Set `PI_DOCKER_DIR` to keep the repo somewhere else.
 
 <details><summary>Or install by hand</summary>
 

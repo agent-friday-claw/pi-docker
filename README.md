@@ -16,7 +16,7 @@ Requires Docker (Docker Desktop on macOS/Windows, or Docker Engine on Linux) and
 ```bash
 git clone https://github.com/agent-friday-claw/pi-docker.git
 cd pi-docker
-./setup.sh
+./setup
 ```
 
 Then open a new terminal and, from any project folder:
@@ -28,7 +28,7 @@ pi
 
 Pi opens with `/pi-workspace` mapped to your current folder.
 
-### What `./setup.sh` does
+### What `./setup` does
 
 1. Checks that Docker is installed and running.
 2. Creates `.env` from `.env.example` and asks for your API keys (input is hidden; press Enter to skip any). You can skip them all and use `/login` inside Pi for a subscription instead.
@@ -39,7 +39,7 @@ Pi opens with `/pi-workspace` mapped to your current folder.
 It's safe to re-run: keys that are already set are kept, and nothing is added twice. Re-run it to add another provider's key. It warns if another `pi` (for example a native npm install of Pi) comes first on your `PATH`.
 
 - **Update the launcher:** `git pull` in the repo. The link points into the repo, so there's nothing to reinstall. Images update automatically on each start.
-- **Uninstall:** `./setup.sh --uninstall` removes the link and the `PATH` block. It leaves `.env` and `~/.pi` alone.
+- **Uninstall:** `./setup --uninstall` removes the link and the `PATH` block. It leaves `.env` and `~/.pi` alone.
 
 ---
 

@@ -7,7 +7,7 @@ The `pi` script runs `docker run --pull always`, so every start fetches the newe
 ```bash
 cd /path/to/pi-docker
 git pull
-./setup.sh        # once: links `pi` onto your PATH; safe to re-run
+./setup        # once: links `pi` onto your PATH; safe to re-run
 ```
 
 ## 2. Quick checks (no API key or model calls)

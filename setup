@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-time setup for the pi-docker launcher.
 #
-#   ./setup.sh              set up API keys, install `pi` on your PATH, pull the image
-#   ./setup.sh --uninstall  remove the `pi` link and the PATH line this script added
+#   ./setup              set up API keys, install `pi` on your PATH, pull the image
+#   ./setup --uninstall  remove the `pi` link and the PATH line this script added
 #
 # Safe to re-run: keys that are already set are kept, and nothing is added twice.
 #
@@ -85,7 +85,7 @@ printf '%sSetting up pi-docker%s %s(%s)%s\n' "$B" "$N" "$D" "$REPO_DIR" "$N"
 
 # ---------------------------------------------------------------- 1. docker
 step "Checking Docker"
-command -v docker >/dev/null 2>&1 || die "Docker not found. Install Docker Desktop (or Docker Engine) and re-run ./setup.sh"
+command -v docker >/dev/null 2>&1 || die "Docker not found. Install Docker Desktop (or Docker Engine) and re-run ./setup"
 if docker info >/dev/null 2>&1; then
   ok "Docker is installed and running"
   DOCKER_UP=1
@@ -199,6 +199,6 @@ cat <<EOF
   pi                     ${D}# start the agent in that folder${N}
   pi --flavour scratch   ${D}# Scratch game tooling${N}
 
-  Keys live in $ENV_FILE (re-run ./setup.sh to add more).
+  Keys live in $ENV_FILE (re-run ./setup to add more).
   To update the launcher later: git -C "$REPO_DIR" pull
 EOF

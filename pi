@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run Pi coding agent in Docker
-# Run ./setup.sh once: it creates .env (API keys, next to this script) and
+# Run ./setup once: it creates .env (API keys, next to this script) and
 # links this script onto your PATH, so you can type `pi` in any folder.
 #
 # Usage: pi [--flavour minimal|scratch] [pi args...]
@@ -8,7 +8,7 @@
 #   Each image provides its own config (MCP servers, skills), so nothing is
 #   written to ~/.pi by this script.
 
-# Resolve symlinks (setup.sh links ~/.local/bin/pi here) to find the repo and .env.
+# Resolve symlinks (setup links ~/.local/bin/pi here) to find the repo and .env.
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do
   DIR="$(cd "$(dirname "$SRC")" && pwd)"
@@ -48,7 +48,7 @@ if [ -f "$ENV_FILE" ]; then
   ENV_ARGS=(--env-file "$ENV_FILE")
 else
   echo "Note: no $ENV_FILE, so no API keys are passed in." >&2
-  echo "      Run $SCRIPT_DIR/setup.sh, or use /login inside Pi." >&2
+  echo "      Run $SCRIPT_DIR/setup, or use /login inside Pi." >&2
 fi
 
 mkdir -p "$PI_CONFIG/agent"

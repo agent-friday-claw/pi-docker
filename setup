@@ -11,8 +11,8 @@
 #   2. Creates .env (next to this script) from .env.example and asks for your
 #      API keys. Press Enter to skip any of them; you can also log in with a
 #      subscription later with /login inside Pi.
-#   2b. Recommends a GitHub token (GH_AGENT_TOKEN, GH_AGENT_USERNAME), so the
-#      agent can version-control and push what you build.
+#   2b. Recommends connecting GitHub: your account (GH_TOKEN, GH_USERNAME)
+#      and/or a separate agent account (GH_AGENT_TOKEN, GH_AGENT_USERNAME).
 #   3. Makes ./pi executable and links it as ~/.local/bin/pi (or $PI_BIN_DIR/pi).
 #   4. Adds that directory to your PATH in your shell's startup file if needed.
 #   5. Pulls the minimal image so the first start is quick.
@@ -161,27 +161,19 @@ ask_text() {
 # JSON string field from GitHub's pretty-printed API output (no jq needed).
 gh_field() { sed -n "s/^  \"$1\": \"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p" | head -n 1; }
 
-# Migrate the GH_TOKEN name used by an earlier version of this script.
-old_tok="$(env_get GH_TOKEN)"
-if ! is_placeholder "$old_tok" && is_placeholder "$(env_get GH_AGENT_TOKEN)"; then
-  env_set GH_AGENT_TOKEN "$old_tok"
-  grep -v '^[[:space:]]*GH_TOKEN=' "$ENV_FILE" > "$ENV_FILE.tmp" || true
-  cat "$ENV_FILE.tmp" > "$ENV_FILE"; rm -f "$ENV_FILE.tmp"
-  ok "Renamed GH_TOKEN to GH_AGENT_TOKEN in .env"
-fi
+if is_placeholder "$(env_get GH_TOKEN)" || is_placeholder "$(env_get GH_AGENT_TOKEN)"; then cat <<EOF
+  Connecting GitHub lets the agent put what you build in sessions (projects,
+  tools, scripts) under version control: commit, push and create repos. The
+  container is deleted on exit, so this keeps your work safe and shareable.
+  The agent always asks before creating a repo or pushing.
 
-gh_tok="$(env_get GH_AGENT_TOKEN)"
-if ! is_placeholder "$gh_tok"; then
-  ok "GH_AGENT_TOKEN already set (${gh_tok:0:7}…)"
-else
-  gh_tok=""
-  cat <<EOF
-  With a GitHub token, the agent can put what you build in sessions (projects,
-  tools, scripts) under version control: commit, push to GitHub, and create
-  new repos. The container is deleted on exit, so this keeps your work safe
-  and shareable. It will always ask you before creating a repo or pushing.
+  There are two optional identities; set up either or both:
+    ${B}your account${N}   the agent commits and pushes as you, in your repos
+    ${B}agent account${N}  a separate GitHub account for the agent: it commits as
+                   itself, in its own repos (keeps its work and access apart)
+  Repos under either account automatically use that identity.
 
-  Create a fine-grained token at:
+  For each, create a fine-grained token (signed in as that account) at:
     ${B}https://github.com/settings/personal-access-tokens/new${N}
   ${D}Repository access: "All repositories" (so it can push to repos it creates),
                      or "Only select repositories" to limit it.
@@ -189,40 +181,57 @@ else
                      Administration: Read and write  (only to create new repos)
                      Pull requests: Read and write   (optional)
                      Workflows: Read and write       (optional, to edit CI files)
-  The agent can read the token, so give it no more access than you're happy
-  for it to have, and set an expiry date. Tip: a separate GitHub account for
-  the agent keeps its commits and access apart from yours.${N}
-
+  The agent can read the tokens, so give them no more access than you're happy
+  for it to have, and set an expiry date.${N}
 EOF
-  if [ -t 0 ]; then
-    printf '  GH_AGENT_TOKEN %s(Enter to skip)%s: ' "$D" "$N"
-    read -rs gh_tok || gh_tok=""; echo
-    gh_tok="$(printf '%s' "$gh_tok" | tr -d '[:space:]')"
-  fi
-  env_set GH_AGENT_TOKEN "$gh_tok"
-  if [ -n "$gh_tok" ]; then ok "Saved GH_AGENT_TOKEN"; else warn "Skipped. Re-run ./setup any time to add it."; fi
 fi
 
-if [ -n "$gh_tok" ]; then
-  gh_login=""
+# setup_identity TOKEN_VAR USERNAME_VAR LABEL
+setup_identity() {
+  local tvar="$1" uvar="$2" label="$3" tok login="" cur json
+  printf '\n  %s%s%s\n' "$B" "$label" "$N"
+  tok="$(env_get "$tvar")"
+  if ! is_placeholder "$tok"; then
+    ok "$tvar already set (${tok:0:7}…)"
+  else
+    tok=""
+    if [ -t 0 ]; then
+      printf '  %s %s(Enter to skip)%s: ' "$tvar" "$D" "$N"
+      read -rs tok || tok=""; echo
+      tok="$(printf '%s' "$tok" | tr -d '[:space:]')"
+    fi
+    env_set "$tvar" "$tok"
+    if [ -n "$tok" ]; then ok "Saved $tvar"; else warn "Skipped. Re-run ./setup any time to add it."; return 0; fi
+  fi
   if command -v curl >/dev/null 2>&1; then
-    if gh_user="$(curl -fsS -m 10 -H "Authorization: Bearer $gh_tok" https://api.github.com/user 2>/dev/null)"; then
-      gh_login="$(printf '%s\n' "$gh_user" | gh_field login)"
-      ok "Token works: signed in as ${gh_login:-?}"
+    if json="$(curl -fsS -m 10 -H "Authorization: Bearer $tok" https://api.github.com/user 2>/dev/null)"; then
+      login="$(printf '%s\n' "$json" | gh_field login)"
+      ok "Token works: signed in as ${login:-?}"
     else
-      warn "GitHub rejected the token (expired or mistyped?). Fix GH_AGENT_TOKEN in $ENV_FILE."
+      warn "GitHub rejected the token (expired or mistyped?). Fix $tvar in $ENV_FILE."
     fi
   fi
-  cur_user="$(env_get GH_AGENT_USERNAME)"
-  if [ -z "$cur_user" ] || { [ -n "$gh_login" ] && [ "$cur_user" != "$gh_login" ]; }; then
-    env_set GH_AGENT_USERNAME "$(ask_text GH_AGENT_USERNAME "${gh_login:-$cur_user}")"
+  cur="$(env_get "$uvar")"
+  if [ -z "$cur" ] || { [ -n "$login" ] && [ "$cur" != "$login" ]; }; then
+    env_set "$uvar" "$(ask_text "$uvar" "${login:-$cur}")"
   fi
-  u="$(env_get GH_AGENT_USERNAME)"
-  if [ -n "$u" ]; then
-    ok "GH_AGENT_USERNAME is $u (commits are authored as $u unless GIT_USER_NAME/EMAIL are set)"
-  else
-    warn "GH_AGENT_USERNAME is empty; set it in $ENV_FILE."
+  [ -n "$(env_get "$uvar")" ] && ok "$uvar is $(env_get "$uvar")" || warn "$uvar is empty; set it in $ENV_FILE."
+}
+
+setup_identity GH_TOKEN GH_USERNAME "Your GitHub account"
+setup_identity GH_AGENT_TOKEN GH_AGENT_USERNAME "Agent's GitHub account"
+
+if ! is_placeholder "$(env_get GH_TOKEN)" && ! is_placeholder "$(env_get GH_AGENT_TOKEN)"; then
+  def="$(env_get GH_DEFAULT_IDENTITY)"
+  if [ -z "$def" ]; then
+    echo
+    echo "  Which identity should repos use when their remote isn't under either"
+    echo "  account (e.g. a new local repo)? You can switch per repo any time."
+    def="$(ask_text "GH_DEFAULT_IDENTITY (agent/user)" agent)"
+    case "$def" in user|agent) ;; *) def=agent ;; esac
+    env_set GH_DEFAULT_IDENTITY "$def"
   fi
+  ok "Default identity: $def"
 fi
 
 # ---------------------------------------------------------------- 3. link

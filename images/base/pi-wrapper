@@ -9,28 +9,50 @@
 REAL_PI=/usr/local/bin/pi
 FLAVOUR_DIR=/opt/pi-flavour
 
-# GitHub access from .env (see ./setup). gh and other tools read GH_TOKEN.
-if [ -n "${GH_AGENT_TOKEN:-}" ]; then
-  export GH_TOKEN="${GH_TOKEN:-$GH_AGENT_TOKEN}"
-fi
-
-# Commit identity: GIT_USER_NAME / GIT_USER_EMAIL if set, else the agent's
-# GitHub account with its noreply email (the ID+login form links commits to the
-# account; it needs one API call). Written to the container's global config, so
-# repo config and `git -c` still override it.
-name="${GIT_USER_NAME:-${GH_AGENT_USERNAME:-}}"
-email="${GIT_USER_EMAIL:-}"
-if [ -z "$email" ] && [ -n "${GH_AGENT_USERNAME:-}" ]; then
-  id=""
-  if [ -n "${GH_AGENT_TOKEN:-}" ]; then
-    id="$(curl -fsS -m 3 -H "Authorization: Bearer $GH_AGENT_TOKEN" https://api.github.com/user 2>/dev/null \
-          | sed -n 's/^  "id": \([0-9]*\),$/\1/p' | head -n 1)"
+# GitHub identities from .env (see ./setup and /opt/pi-flavour/bin/git-identity).
+. /opt/pi-flavour/lib/git-identities
+setup_git_identities() {
+  local k tok login json name id email f pat tmp
+  mkdir -p "$PI_GIT_DIR"
+  tmp="$(mktemp -d)"
+  # Look up both accounts in parallel (name, id for the noreply email).
+  for k in user agent; do
+    tok="$(id_token "$k")"
+    [ -n "$tok" ] && curl -fsS -m 3 -H "Authorization: Bearer $tok" https://api.github.com/user > "$tmp/$k" 2>/dev/null &
+  done
+  wait
+  : > "$PI_GIT_DIR/identities.gitconfig"
+  for k in user agent; do
+    f="$PI_GIT_DIR/$k.gitconfig"; rm -f "$f"
+    id_configured "$k" || continue
+    json="$(cat "$tmp/$k" 2>/dev/null)"
+    field() { printf '%s\n' "$json" | sed -n "s/^  \"$1\": \"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p" | head -n 1; }
+    login="$(field login)"
+    [ -n "$login" ] || { [ "$k" = user ] && login="${GH_USERNAME:-}" || login="${GH_AGENT_USERNAME:-}"; }
+    [ -n "$login" ] || continue
+    name="$(field name)"; id="$(field id)"
+    [ -n "$name" ] && [ "$name" != null ] || name="$login"
+    email="${id:+$id+}$login@users.noreply.github.com"
+    git config -f "$f" user.name "$name"
+    git config -f "$f" user.email "$email"
+    git config -f "$f" credential.https://github.com.username "$login"
+    # Repos whose remote is under this account use this identity.
+    for pat in "https://github.com/$login/**" "https://*@github.com/$login/**"; do
+      git config -f "$PI_GIT_DIR/identities.gitconfig" --add "includeIf.hasconfig:remote.*.url:$pat.path" "$f"
+    done
+  done
+  rm -rf "$tmp"
+  # Default identity first, so the remote-owner includes above override it.
+  k="$(id_default)"
+  if [ -n "$k" ] && [ -f "$PI_GIT_DIR/$k.gitconfig" ]; then
+    { printf '[include]\n\tpath = %s\n' "$PI_GIT_DIR/$k.gitconfig"; cat "$PI_GIT_DIR/identities.gitconfig"; } > "$tmp.cfg"
+    mv "$tmp.cfg" "$PI_GIT_DIR/identities.gitconfig"
   fi
-  email="${id:+$id+}$GH_AGENT_USERNAME@users.noreply.github.com"
-fi
-[ -n "$name" ] && git config --global user.name "$name"
-[ -n "$email" ] && git config --global user.email "$email"
-unset name email id
+  git config --global --get-all include.path 2>/dev/null | grep -qxF "$PI_GIT_DIR/identities.gitconfig" \
+    || git config --global --add include.path "$PI_GIT_DIR/identities.gitconfig"
+}
+setup_git_identities
+unset -f setup_git_identities field
 
 case "${1:-}" in
   install|remove|uninstall|update|list|config|auth|mcp)

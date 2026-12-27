@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Shared helpers for the two GitHub identities (sourced, not run):
+#   user  = GH_TOKEN / GH_USERNAME              (the user's own account)
+#   agent = GH_AGENT_TOKEN / GH_AGENT_USERNAME  (the agent's separate account)
+# GH_DEFAULT_IDENTITY (agent|user) picks the default; else agent, then user.
+
+PI_GIT_DIR="${PI_GIT_DIR:-$HOME/.config/pi-git}"
+
+id_token() { case "$1" in user) printf '%s' "${GH_TOKEN:-}" ;; agent) printf '%s' "${GH_AGENT_TOKEN:-}" ;; esac; }
+id_login() {
+  # Prefer the login resolved at startup (from the token), else the env var.
+  local f="$PI_GIT_DIR/$1.gitconfig"
+  if [ -f "$f" ]; then git config -f "$f" credential.https://github.com.username && return; fi
+  case "$1" in user) printf '%s' "${GH_USERNAME:-}" ;; agent) printf '%s' "${GH_AGENT_USERNAME:-}" ;; esac
+}
+id_configured() { [ -n "$(id_token "$1")" ]; }
+
+id_default() {
+  local d="${GH_DEFAULT_IDENTITY:-}"
+  if [ "$d" = user ] || [ "$d" = agent ]; then id_configured "$d" && { echo "$d"; return; }; fi
+  if id_configured agent; then echo agent; elif id_configured user; then echo user; fi
+}
+
+# Which identity a GitHub login belongs to (empty if neither).
+id_for_login() {
+  local k
+  for k in agent user; do
+    id_configured "$k" && [ "$(id_login "$k" | tr A-Z a-z)" = "$(printf '%s' "$1" | tr A-Z a-z)" ] && { echo "$k"; return; }
+  done
+}

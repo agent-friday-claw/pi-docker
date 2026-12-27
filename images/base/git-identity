@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Show or choose which GitHub identity git uses in the current repo.
+#
+#   git-identity              show the identity in effect here, and why
+#   git-identity list         show the configured identities
+#   git-identity user|agent   pin this repo to an identity (commits + pushes)
+#   git-identity auto         remove the pin (back to automatic choice)
+#   git-identity token        print the token for the identity in effect here
+#                             (e.g. curl -H "Authorization: Bearer $(git-identity token)")
+#
+# Automatic choice: remotes under github.com/<your username>/ use "user",
+# remotes under github.com/<agent username>/ use "agent", anything else uses
+# the default (GH_DEFAULT_IDENTITY, else agent). A pin is stored in the repo's
+# .git/config, so it survives container restarts.
+. /opt/pi-flavour/lib/git-identities
+set -e
+
+KEY_USER=credential.https://github.com.username
+
+current_kind() {
+  local login; login="$(git config --get "$KEY_USER" 2>/dev/null || true)"
+  if [ -n "$login" ]; then id_for_login "$login"; else id_default; fi
+}
+
+describe() {
+  local k="$1" f="$PI_GIT_DIR/$1.gitconfig"
+  if id_configured "$k" && [ -f "$f" ]; then
+    printf '%-6s %s <%s> (github.com/%s)\n' "$k" "$(git config -f "$f" user.name)" "$(git config -f "$f" user.email)" "$(id_login "$k")"
+  else
+    printf '%-6s not configured\n' "$k"
+  fi
+}
+
+case "${1:-show}" in
+  show)
+    k="$(current_kind)"
+    echo "identity: ${k:-none}"
+    echo "commits:  $(git config user.name 2>/dev/null) <$(git config user.email 2>/dev/null)>"
+    echo "pushes:   as $(git config --get "$KEY_USER" 2>/dev/null || echo '?')"
+    if git rev-parse --git-dir >/dev/null 2>&1 && [ -n "$(git config --local --get "$KEY_USER" 2>/dev/null)" ]; then
+      echo "why:      pinned in this repo (git-identity auto to unpin)"
+    elif git rev-parse --git-dir >/dev/null 2>&1 && git remote -v 2>/dev/null | grep -q github.com; then
+      echo "why:      remote owner, else default ($(id_default))"
+    else
+      echo "why:      default ($(id_default))"
+    fi
+    ;;
+  list)
+    describe user; describe agent
+    echo "default: $(id_default)"
+    ;;
+  user|agent)
+    k="$1"; f="$PI_GIT_DIR/$k.gitconfig"
+    id_configured "$k" && [ -f "$f" ] || { echo "The $k identity isn't configured (see ./setup)." >&2; exit 1; }
+    git rev-parse --git-dir >/dev/null 2>&1 || { echo "Not in a git repo." >&2; exit 1; }
+    git config --local user.name "$(git config -f "$f" user.name)"
+    git config --local user.email "$(git config -f "$f" user.email)"
+    git config --local "$KEY_USER" "$(id_login "$k")"
+    echo "This repo now commits and pushes as $k: $(git config user.name) <$(git config user.email)>"
+    ;;
+  auto)
+    git rev-parse --git-dir >/dev/null 2>&1 || { echo "Not in a git repo." >&2; exit 1; }
+    git config --local --unset user.name 2>/dev/null || true
+    git config --local --unset user.email 2>/dev/null || true
+    git config --local --unset "$KEY_USER" 2>/dev/null || true
+    echo "Unpinned; identity is chosen automatically: $(current_kind)"
+    ;;
+  token)
+    k="$(current_kind)"; [ -n "$k" ] || { echo "No GitHub identity configured." >&2; exit 1; }
+    id_token "$k"; echo
+    ;;
+  -h|--help|help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "Unknown command: $1 (try git-identity --help)" >&2; exit 1 ;;
+esac

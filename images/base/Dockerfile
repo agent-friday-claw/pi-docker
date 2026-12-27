@@ -23,12 +23,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     vim \
     && rm -rf /var/lib/apt/lists/*
 
-# ---- git: GitHub over HTTPS with $GH_AGENT_TOKEN (set by ./setup in .env), and
-# no "dubious ownership" errors on the mounted workspace (owned by the host user).
-# The pi wrapper sets the commit identity (see pi-wrapper).
+# ---- git: two GitHub identities from .env (the user's account and the agent's
+# own account; see git-identities). The "pi" credential helper answers with the
+# token for whichever account git asks for; the pi wrapper sets up per-account
+# commit identities at startup; `git-identity` shows or pins them per repo.
+# safe.directory: the mounted workspace is owned by the host user, not root.
 RUN git config --system safe.directory '*' \
- && git config --system credential.https://github.com.helper \
-      '!f() { test "$1" = get && test -n "$GH_AGENT_TOKEN" && printf "username=%s\npassword=%s\n" "${GH_AGENT_USERNAME:-x-access-token}" "$GH_AGENT_TOKEN"; }; f' \
+ && git config --system credential.https://github.com.helper pi \
  && git config --system init.defaultBranch main
 
 # Install Pi coding agent
@@ -46,8 +47,11 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python \
 # so flavour images provide their own config (MCP servers, skills) without
 # touching the user's mounted ~/.pi.
 RUN mkdir -p /opt/pi-flavour/bin /opt/pi-flavour/extensions /opt/pi-flavour/skills /opt/pi-flavour/prompts
+RUN mkdir -p /opt/pi-flavour/lib
 COPY pi-wrapper /opt/pi-flavour/bin/pi
-RUN chmod +x /opt/pi-flavour/bin/pi
+COPY git-identity git-credential-pi /opt/pi-flavour/bin/
+COPY git-identities /opt/pi-flavour/lib/
+RUN chmod +x /opt/pi-flavour/bin/*
 ENV PATH="/opt/pi-flavour/bin:${PATH}"
 
 # System-prompt notes: the environment (what's installed, how to add more) and

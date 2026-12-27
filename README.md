@@ -32,7 +32,7 @@ Pi opens with `/pi-workspace` mapped to your current folder.
 
 1. Checks that Docker is installed and running.
 2. Creates `.env` from `.env.example` and asks for your API keys (input is hidden; press Enter to skip any). You can skip them all and use `/login` inside Pi for a subscription instead.
-3. Recommends connecting GitHub (see [GitHub access](#github-access)): explains why, links to the token page with the permissions to tick, checks the token works, and fills in the GitHub username from it.
+3. Recommends connecting GitHub (see [GitHub access](#github-access)): your account, a separate agent account, or both. It explains why, links to the token page with the permissions to tick, checks each token works, fills in the username from it, and asks which identity is the default.
 4. Makes `pi` executable and links it as `~/.local/bin/pi` (set `PI_BIN_DIR` to use another directory).
 5. If that directory isn't on your `PATH`, adds it to your shell's startup file (`~/.zshrc`, `~/.bashrc`, `~/.bash_profile` on macOS, or a fish `conf.d` file), inside a marked `# >>> pi-docker >>>` block.
 6. Pulls the minimal image so the first start is quick.
@@ -69,9 +69,22 @@ Every image tells the agent that container port 3000 is published to your machin
 
 The container is deleted when Pi exits; only your project folder survives. Connecting GitHub lets the agent keep what you build together under version control: `git init`, commit, push, and create new repos. It's optional but recommended, and `./setup` offers it.
 
-- **Token:** create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with *Contents: Read and write*, plus *Administration: Read and write* if the agent should create new repos (and optionally *Pull requests* and *Workflows*). Choose *All repositories* so it can push to repos it creates, or *Only select repositories* to limit it. Set an expiry date. The agent can read the token, so give it only the access you're comfortable with.
-- **Stored as** `GH_AGENT_TOKEN` and `GH_AGENT_USERNAME` in `.env`. In the image, a git credential helper uses them for `https://github.com` remotes, and `GH_TOKEN` is exported for tools like `gh`. Commits are authored as that account with its noreply email (`<id>+<username>@users.noreply.github.com`). Set `GIT_USER_NAME` / `GIT_USER_EMAIL` in `.env` to use a different name or email. Tip: a separate GitHub account for the agent keeps its commits and access apart from yours.
-- **Agent behaviour:** the image tells the agent to suggest version control for work worth keeping, to use HTTPS remotes and the GitHub API via `curl`, to default new repos to private, and to **ask before creating a repo or pushing**.
+There are two identities. Set up either or both:
+
+| Identity | `.env` | The agent... |
+|---|---|---|
+| **user** (your account) | `GH_TOKEN`, `GH_USERNAME` | commits and pushes as you, in your repos |
+| **agent** (its own account) | `GH_AGENT_TOKEN`, `GH_AGENT_USERNAME` | commits as itself, in its own repos, which keeps its work and access apart from yours |
+
+**Which one is used, per repo:**
+1. A pin: `git-identity user` or `git-identity agent`, stored in the repo's `.git/config`.
+2. Otherwise the remote's owner: `github.com/<you>/...` uses user, `github.com/<agent>/...` uses agent.
+3. Otherwise `GH_DEFAULT_IDENTITY` (`agent` unless set to `user`).
+
+You can also just tell the agent ("commit this as me", "put it in your account"), and it pins the repo. Run `git-identity` in a repo to see the identity in effect and why, or `git-identity list` for both.
+
+- **Tokens:** create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) while signed in to each account. Grant *Contents: Read and write*, plus *Administration: Read and write* if the agent should create repos (and optionally *Pull requests* and *Workflows*). Choose *All repositories* so it can push to repos it creates, or *Only select repositories* to limit it. Set an expiry date. The agent can read the tokens, so give them only the access you're comfortable with.
+- **How it works:** a git credential helper (`git-credential-pi`) answers with the token for whichever account git asks for. At startup the wrapper looks up each account's name and noreply email (`<id>+<login>@users.noreply.github.com`), and writes per-account git config, chosen by remote URL with `includeIf hasconfig:remote.*.url`. The agent is told to ask before creating a repo or pushing, and to say which identity it will use.
 
 ---
 
@@ -96,7 +109,7 @@ docker run -it --rm \
 - **Base:** `node:22-bookworm-slim`
 - **Package:** `@earendil-works/pi-coding-agent` (latest at build time)
 - **Tools (all images):** bash, git, curl, jq, unzip, less, vim, ssh, ps/pkill, Node.js 22 + npm, python3 (3.11), [uv](https://docs.astral.sh/uv/)
-- **Git:** authenticates to github.com with `GH_AGENT_TOKEN`, commits as `GH_AGENT_USERNAME` (or `GIT_USER_NAME` / `GIT_USER_EMAIL`), and trusts the mounted workspace (`safe.directory`)
+- **Git:** two GitHub identities (yours and the agent's; see [GitHub access](#github-access)) with the `git-identity` command, and trusts the mounted workspace (`safe.directory`)
 - **Not included:** a C/C++ compiler. The agent is told it can `apt-get install build-essential` (or any other package) when it needs one. It runs as root, and the install lasts until the container exits.
 - **Scratch tooling (`:scratch` only):** [scratch-mcp](https://github.com/uukelele/scratch-mcp) at `/opt/scratch-mcp`, `goboscript`, `sb2gs`, `scratch-preview`
 - **Platforms:** `linux/amd64`, `linux/arm64`

@@ -8,7 +8,7 @@ Docker images for the Pi coding agent, published to GHCR as `ghcr.io/agent-frida
 pi                                  launcher: docker run wrapper (--flavour / PI_FLAVOUR, PI_PREVIEW_PORT); resolves its symlink to find .env
 setup                            one-time user setup: .env keys prompt, symlink ~/.local/bin/pi, PATH block in shell rc, pull; --uninstall
 images/base/Dockerfile              minimal image  -> tags latest, minimal, minimal-<sha>, <sha>
-images/base/pi-wrapper              /opt/pi-flavour/bin/pi (shadows the real pi on PATH; sets git identity from GIT_USER_NAME/EMAIL)
+images/base/pi-wrapper              /opt/pi-flavour/bin/pi (shadows the real pi on PATH; exports GH_TOKEN, sets git identity)
 images/base/prompts/*.md            appended to the system prompt (environment.md, browser-canvas.md, github.md)
 images/scratch/Dockerfile           FROM minimal-<sha>  -> tags scratch, scratch-<sha>
 images/scratch/scratch-preview      serves .sb3 files on :3000 with TurboWarp links
@@ -41,6 +41,6 @@ images/scratch/pi-flavour/          copied to /opt/pi-flavour (extension that re
 
 - Done and published (CI green): flavour split, image-provided config, port 3000 canvas, slimmed base.
 - **Verified at runtime:** `--append-system-prompt <file>` loads the file contents (the prompt notes show up in the agent's system prompt). The scratch extension and the rest of `docs/TESTING.md` have not been run yet.
-- **GitHub access:** `./setup` recommends a fine-grained `GH_TOKEN` (validated against `/user`) and asks for `GIT_USER_NAME` / `GIT_USER_EMAIL`, all stored in `.env`. The base image has a system git credential helper for `https://github.com` that reads `$GH_TOKEN`, plus `safe.directory=*` and `init.defaultBranch=main`. Identity goes into the container's global git config (not `GIT_AUTHOR_*` env vars) so repo config and `git -c` still win. `prompts/github.md` tells the agent to ask before creating repos or pushing. `gh` is not installed (slim); the agent uses curl and the API.
+- **GitHub access:** `.env` needs only `GH_AGENT_TOKEN` and `GH_AGENT_USERNAME` (user's choice of names). `./setup` recommends a fine-grained token, validates it against `/user`, defaults the username to the token's login, and migrates an old `GH_TOKEN` entry. The base image has a system git credential helper for `https://github.com` that reads them, plus `safe.directory=*` and `init.defaultBranch=main`. The wrapper exports `GH_TOKEN` and sets the container's global git identity: `GIT_USER_NAME`/`GIT_USER_EMAIL` if set (optional overrides), else the username and `<id>+<login>@users.noreply.github.com` (id from one `/user` call with a 3 s timeout). Global config rather than `GIT_AUTHOR_*` env vars, so repo config and `git -c` still win. `prompts/github.md` tells the agent to ask before creating repos or pushing. `gh` is not installed (slim).
 - The user's `~/.pi/agent/mcp.json` no longer has the old `scratch` entry.
 - Possible follow-ups (not requested yet): a `:dev` flavour with build-essential and other heavy tools; short-SHA tags; `paths-ignore` for docs-only pushes in CI.

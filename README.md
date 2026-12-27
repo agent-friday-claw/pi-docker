@@ -32,7 +32,7 @@ Pi opens with `/pi-workspace` mapped to your current folder.
 
 1. Checks that Docker is installed and running.
 2. Creates `.env` from `.env.example` and asks for your API keys (input is hidden; press Enter to skip any). You can skip them all and use `/login` inside Pi for a subscription instead.
-3. Recommends connecting GitHub (see [GitHub access](#github-access)): explains why, links to the token page with the permissions to tick, checks the token works, and asks for your commit name and email (defaults from your host `git config` or GitHub account).
+3. Recommends connecting GitHub (see [GitHub access](#github-access)): explains why, links to the token page with the permissions to tick, checks the token works, and fills in the GitHub username from it.
 4. Makes `pi` executable and links it as `~/.local/bin/pi` (set `PI_BIN_DIR` to use another directory).
 5. If that directory isn't on your `PATH`, adds it to your shell's startup file (`~/.zshrc`, `~/.bashrc`, `~/.bash_profile` on macOS, or a fish `conf.d` file), inside a marked `# >>> pi-docker >>>` block.
 6. Pulls the minimal image so the first start is quick.
@@ -70,7 +70,7 @@ Every image tells the agent that container port 3000 is published to your machin
 The container is deleted when Pi exits; only your project folder survives. Connecting GitHub lets the agent keep what you build together under version control: `git init`, commit, push, and create new repos. It's optional but recommended, and `./setup` offers it.
 
 - **Token:** create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with *Contents: Read and write*, plus *Administration: Read and write* if the agent should create new repos (and optionally *Pull requests* and *Workflows*). Choose *All repositories* so it can push to repos it creates, or *Only select repositories* to limit it. Set an expiry date. The agent can read the token, so give it only the access you're comfortable with.
-- **Stored as** `GH_TOKEN`, `GIT_USER_NAME` and `GIT_USER_EMAIL` in `.env`. In the image, a git credential helper uses `GH_TOKEN` for `https://github.com` remotes, and the wrapper sets your commit name and email.
+- **Stored as** `GH_AGENT_TOKEN` and `GH_AGENT_USERNAME` in `.env`. In the image, a git credential helper uses them for `https://github.com` remotes, and `GH_TOKEN` is exported for tools like `gh`. Commits are authored as that account with its noreply email (`<id>+<username>@users.noreply.github.com`). Set `GIT_USER_NAME` / `GIT_USER_EMAIL` in `.env` to use a different name or email. Tip: a separate GitHub account for the agent keeps its commits and access apart from yours.
 - **Agent behaviour:** the image tells the agent to suggest version control for work worth keeping, to use HTTPS remotes and the GitHub API via `curl`, to default new repos to private, and to **ask before creating a repo or pushing**.
 
 ---
@@ -96,7 +96,7 @@ docker run -it --rm \
 - **Base:** `node:22-bookworm-slim`
 - **Package:** `@earendil-works/pi-coding-agent` (latest at build time)
 - **Tools (all images):** bash, git, curl, jq, unzip, less, vim, ssh, ps/pkill, Node.js 22 + npm, python3 (3.11), [uv](https://docs.astral.sh/uv/)
-- **Git:** commits as `GIT_USER_NAME` / `GIT_USER_EMAIL`, authenticates to github.com with `GH_TOKEN`, and trusts the mounted workspace (`safe.directory`)
+- **Git:** authenticates to github.com with `GH_AGENT_TOKEN`, commits as `GH_AGENT_USERNAME` (or `GIT_USER_NAME` / `GIT_USER_EMAIL`), and trusts the mounted workspace (`safe.directory`)
 - **Not included:** a C/C++ compiler. The agent is told it can `apt-get install build-essential` (or any other package) when it needs one. It runs as root, and the install lasts until the container exits.
 - **Scratch tooling (`:scratch` only):** [scratch-mcp](https://github.com/uukelele/scratch-mcp) at `/opt/scratch-mcp`, `goboscript`, `sb2gs`, `scratch-preview`
 - **Platforms:** `linux/amd64`, `linux/arm64`

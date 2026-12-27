@@ -23,12 +23,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     vim \
     && rm -rf /var/lib/apt/lists/*
 
-# ---- git: GitHub over HTTPS with $GH_TOKEN (set by ./setup in .env), and no
-# "dubious ownership" errors on the mounted workspace (owned by the host user).
-# The pi wrapper applies GIT_USER_NAME / GIT_USER_EMAIL as the commit identity.
+# ---- git: GitHub over HTTPS with $GH_AGENT_TOKEN (set by ./setup in .env), and
+# no "dubious ownership" errors on the mounted workspace (owned by the host user).
+# The pi wrapper sets the commit identity (see pi-wrapper).
 RUN git config --system safe.directory '*' \
  && git config --system credential.https://github.com.helper \
-      '!f() { test "$1" = get && test -n "$GH_TOKEN" && printf "username=x-access-token\npassword=%s\n" "$GH_TOKEN"; }; f' \
+      '!f() { test "$1" = get && test -n "$GH_AGENT_TOKEN" && printf "username=%s\npassword=%s\n" "${GH_AGENT_USERNAME:-x-access-token}" "$GH_AGENT_TOKEN"; }; f' \
  && git config --system init.defaultBranch main
 
 # Install Pi coding agent

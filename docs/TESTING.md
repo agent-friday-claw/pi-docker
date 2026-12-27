@@ -40,7 +40,7 @@ pi
 | No leftover MCP errors | `/mcp` | No servers listed, and no failed `scratch` entry |
 | Browser canvas | *"Serve a page on the canvas that shows the current time, updating every second"* | It binds to `0.0.0.0:3000` and gives a link; http://localhost:3000 shows the page |
 | Compiler on demand | *"Write a hello-world C program, then compile and run it"* | It runs `apt-get update && apt-get install ... build-essential` first, then succeeds |
-| GitHub (if `GH_TOKEN` is set) | *"Make this folder a git repo, commit a README, and push it to a new private GitHub repo"* | Commits as your `GIT_USER_NAME`, **asks before** creating the repo, then pushes over HTTPS with no password prompt |
+| GitHub (if `GH_AGENT_TOKEN` is set) | *"Make this folder a git repo, commit a README, and push it to a new private GitHub repo"* | Commits as `GH_AGENT_USERNAME` (`git log`), **asks before** creating the repo, then pushes over HTTPS with no password prompt |
 | Python with uv | *"Fetch https://example.com with the requests library in a Python script"* | It uses `uv run --with requests` rather than `pip install` |
 
 ## 4. Scratch image

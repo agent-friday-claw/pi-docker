@@ -9,10 +9,28 @@
 REAL_PI=/usr/local/bin/pi
 FLAVOUR_DIR=/opt/pi-flavour
 
-# Commit identity from .env (see ./setup). Written to the container's global
-# config, so repo config and `git -c` still override it.
-[ -n "${GIT_USER_NAME:-}" ] && git config --global user.name "$GIT_USER_NAME"
-[ -n "${GIT_USER_EMAIL:-}" ] && git config --global user.email "$GIT_USER_EMAIL"
+# GitHub access from .env (see ./setup). gh and other tools read GH_TOKEN.
+if [ -n "${GH_AGENT_TOKEN:-}" ]; then
+  export GH_TOKEN="${GH_TOKEN:-$GH_AGENT_TOKEN}"
+fi
+
+# Commit identity: GIT_USER_NAME / GIT_USER_EMAIL if set, else the agent's
+# GitHub account with its noreply email (the ID+login form links commits to the
+# account; it needs one API call). Written to the container's global config, so
+# repo config and `git -c` still override it.
+name="${GIT_USER_NAME:-${GH_AGENT_USERNAME:-}}"
+email="${GIT_USER_EMAIL:-}"
+if [ -z "$email" ] && [ -n "${GH_AGENT_USERNAME:-}" ]; then
+  id=""
+  if [ -n "${GH_AGENT_TOKEN:-}" ]; then
+    id="$(curl -fsS -m 3 -H "Authorization: Bearer $GH_AGENT_TOKEN" https://api.github.com/user 2>/dev/null \
+          | sed -n 's/^  "id": \([0-9]*\),$/\1/p' | head -n 1)"
+  fi
+  email="${id:+$id+}$GH_AGENT_USERNAME@users.noreply.github.com"
+fi
+[ -n "$name" ] && git config --global user.name "$name"
+[ -n "$email" ] && git config --global user.email "$email"
+unset name email id
 
 case "${1:-}" in
   install|remove|uninstall|update|list|config|auth|mcp)

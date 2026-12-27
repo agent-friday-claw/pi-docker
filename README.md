@@ -116,6 +116,12 @@ Subcommands such as `pi mcp list` don't load extensions, so they don't show imag
 
 ---
 
+## Testing
+
+See [docs/TESTING.md](docs/TESTING.md) for smoke checks and an in-session checklist for each image.
+
+---
+
 ## Providers
 
 Pi supports multiple providers via API key or subscription login (`/login` inside Pi):
